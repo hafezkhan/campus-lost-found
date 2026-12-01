@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Lost & Found — AI-Assisted Testing & Code Review</title>
+<meta name="description" content="Campus Lost & Found system and the AI Detective Challenge — try the live demo.">
+<meta property="og:title" content="Campus Lost & Found — AI-Assisted Testing & Code Review">
+<meta property="og:description" content="A lost & found system, plus an investigation into how reliable ChatGPT is as a tester, witness and code reviewer. Try the live demo.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hafezkhan.github.io/campus-lost-found/">
+<meta property="og:image" content="https://hafezkhan.github.io/campus-lost-found/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="Campus Lost & Found — AI-Assisted Testing & Code Review">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hafezkhan.github.io/campus-lost-found/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23030405'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2334d399'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --c1:52,211,153;--c2:20,150,140;--c3:180,230,90;
+  --bg:#030405;--panel:rgba(14,16,22,.72);--line:rgba(var(--c1),.16);
+  --cyan:rgb(var(--c1));--violet:rgb(var(--c2));--pink:rgb(var(--c3));--green:#3dffa8;--amber:#ffc65c;--red:#ff5c7a;
+  --text:#dfe3ea;--muted:#7d8592;
+  --mono:'JetBrains Mono',ui-monospace,monospace;--sans:'Space Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;overflow-x:hidden}
+canvas#bg{position:fixed;inset:0;z-index:-2}
+.grid-overlay{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 30%,#000 10%,transparent 75%);opacity:.5}
+a{color:var(--cyan);text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:50;backdrop-filter:blur(14px);background:rgba(3,4,6,.7);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-family:var(--mono);font-weight:600;letter-spacing:.08em;font-size:14px;display:flex;gap:10px;align-items:center}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);animation:pulse 2s infinite}
+nav ul{display:flex;gap:28px;list-style:none;font-size:14px}
+nav ul a{color:var(--muted);transition:.2s}
+nav ul a:hover{color:var(--text)}
+@keyframes pulse{50%{opacity:.35}}
+
+/* hero */
+.hero{min-height:100vh;display:flex;align-items:center;padding-top:64px}
+.tag{display:inline-flex;gap:8px;align-items:center;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--cyan);border:1px solid rgba(var(--c1),.35);padding:6px 14px;border-radius:99px;background:rgba(var(--c1),.06)}
+h1{font-size:clamp(44px,7.4vw,96px);line-height:.98;letter-spacing:-.035em;margin:26px 0 22px;font-weight:700}
+.grad{background:linear-gradient(100deg,var(--cyan),var(--violet) 50%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(17px,2vw,21px);color:var(--muted);max-width:640px}
+.cta{display:flex;gap:14px;margin-top:38px;flex-wrap:wrap}
+.btn{font-family:var(--mono);font-size:14px;padding:14px 26px;border-radius:12px;border:1px solid var(--line);color:var(--text);
+  background:var(--panel);transition:.25s;cursor:pointer;display:inline-flex;gap:10px;align-items:center}
+.btn.primary{background:linear-gradient(100deg,var(--cyan),var(--violet));color:#030405;border:none;font-weight:600;box-shadow:0 0 24px rgba(var(--c1),.18)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 0 28px rgba(var(--c2),.3)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:70px;max-width:820px}
+.stat{border-left:2px solid var(--cyan);padding-left:16px}
+.stat b{display:block;font-size:34px;font-family:var(--mono);line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+
+section{padding:120px 0;position:relative}
+.eyebrow{font-family:var(--mono);color:var(--violet);font-size:13px;letter-spacing:.16em;text-transform:uppercase}
+h2{font-size:clamp(32px,4.4vw,54px);letter-spacing:-.03em;line-height:1.05;margin:12px 0 18px}
+.sub{color:var(--muted);max-width:640px;font-size:18px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(12px);position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;border-radius:20px;padding:1px;pointer-events:none;
+  background:linear-gradient(140deg,rgba(var(--c1),.45),transparent 35%,transparent 65%,rgba(var(--c3),.35));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+
+/* demo */
+.demo{display:grid;grid-template-columns:360px 1fr;gap:22px;margin-top:50px}
+.controls{padding:22px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(0,0,0,.3);padding:5px;border-radius:12px;margin-bottom:18px}
+.tabs button{font-family:var(--mono);font-size:12px;padding:9px 4px;border:none;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.tabs button.on{background:linear-gradient(100deg,rgba(var(--c1),.22),rgba(var(--c2),.22));color:var(--text)}
+.pane{display:none;flex-direction:column;gap:11px}
+.pane.on{display:flex}
+label{font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.05em}
+input,select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--text);font-family:var(--mono);font-size:14px;outline:none;margin-top:5px}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(var(--c1),.15)}
+.pane .btn{justify-content:center;margin-top:6px}
+.hint{font-size:12px;color:var(--muted)}
+.row2{display:flex;gap:8px}.row2 .btn{flex:1;padding:11px 8px;font-size:12px}
+
+.board{padding:22px;display:flex;flex-direction:column;gap:16px;min-height:560px}
+.board-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.board-head h3{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--muted);font-weight:400}
+.filters{display:flex;gap:6px}
+.chip{font-family:var(--mono);font-size:12px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.chip.on{border-color:var(--cyan);color:var(--cyan)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-content:start}
+.item{padding:16px;border-radius:14px;background:rgba(0,0,0,.32);border:1px solid var(--line);position:relative;transition:.3s;animation:pop .45s ease}
+.item:hover{border-color:rgba(var(--c1),.5);transform:translateY(-3px)}
+.item .id{font-family:var(--mono);font-size:12px;color:var(--muted);padding-right:74px}
+.item .nm{font-size:18px;font-weight:600;margin:4px 0 8px}
+.item .meta{font-size:13px;color:var(--muted)}
+.status{position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+.status.Lost{color:var(--amber);background:rgba(255,198,92,.1);border:1px solid rgba(255,198,92,.35)}
+.status.Claimed{color:var(--green);background:rgba(61,255,168,.1);border:1px solid rgba(61,255,168,.35)}
+.item.hl{border-color:var(--pink);box-shadow:0 0 30px rgba(var(--c3),.35)}
+.item.claimed .nm{opacity:.6}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+.empty{color:var(--muted);font-family:var(--mono);font-size:13px;padding:30px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+
+.console{background:#020308;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-family:var(--mono);font-size:13px;height:170px;overflow-y:auto}
+.console .l{white-space:pre-wrap;animation:fade .3s}
+.console .ok{color:var(--green)}.console .err{color:var(--red)}.console .info{color:var(--cyan)}.console .dim{color:var(--muted)}
+@keyframes fade{from{opacity:0}}
+.console-head{display:flex;gap:6px;margin-bottom:8px}
+.console-head i{width:9px;height:9px;border-radius:50%;background:#333}
+.console-head i:nth-child(1){background:var(--red)}.console-head i:nth-child(2){background:var(--amber)}.console-head i:nth-child(3){background:var(--green)}
+
+/* features */
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
+.feat .card{padding:28px}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;margin-bottom:16px;
+  background:linear-gradient(140deg,rgba(var(--c1),.18),rgba(var(--c2),.18));border:1px solid var(--line)}
+.feat h4{font-size:19px;margin-bottom:6px}
+.feat p{color:var(--muted);font-size:15px}
+
+/* missions */
+.missions{display:flex;flex-direction:column;gap:22px;margin-top:50px}
+.mission{display:grid;grid-template-columns:220px 1fr;gap:30px;padding:34px}
+.mnum{font-family:var(--mono);font-size:64px;line-height:1;font-weight:600;color:transparent;-webkit-text-stroke:1px rgba(var(--c1),.6)}
+.mission h3{font-size:26px;margin-bottom:8px}
+.mission .lead2{color:var(--muted);margin-bottom:18px}
+.owner{font-family:var(--mono);font-size:12px;color:var(--violet);margin-top:10px;letter-spacing:.08em}
+.verdicts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.v{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:14px}
+.v b{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;margin-bottom:6px;text-transform:uppercase}
+.v.acc b{color:var(--green)}.v.rej b{color:var(--red)}.v.warn b{color:var(--amber)}.v.inf b{color:var(--cyan)}
+
+/* tests */
+.tests-wrap{display:grid;grid-template-columns:1fr 1.3fr;gap:22px;margin-top:50px}
+.gauge{padding:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring{position:relative;width:230px;height:230px}
+.ring svg{transform:rotate(-90deg)}
+.ring .center{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+.ring .center b{font-family:var(--mono);font-size:54px;line-height:1}
+.ring .center span{color:var(--muted);font-size:13px;font-family:var(--mono)}
+.toggle{display:flex;gap:6px;margin-top:24px;background:rgba(0,0,0,.3);padding:5px;border-radius:12px}
+.toggle button{font-family:var(--mono);font-size:12px;padding:9px 16px;border:none;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.toggle button.on{background:rgba(var(--c1),.18);color:var(--text)}
+.tlist{padding:16px}
+.t{display:flex;align-items:center;gap:14px;padding:12px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.t:last-child{border:none}
+.t .n{font-family:var(--mono);color:var(--muted);width:22px}
+.t .d{flex:1}
+.t .src{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:6px;letter-spacing:.06em;color:var(--violet);border:1px solid rgba(var(--c2),.4);white-space:nowrap}
+.t .src.ind{color:var(--cyan);border-color:rgba(var(--c1),.4)}
+.t .r{font-family:var(--mono);font-size:11px;width:66px;text-align:right;transition:.4s}
+.t .r.p{color:var(--green)}.t .r.f{color:var(--red)}
+
+/* lessons */
+.quote{font-size:clamp(24px,3.2vw,40px);line-height:1.25;letter-spacing:-.02em;max-width:900px;margin-top:20px}
+.quote em{font-style:normal}
+.lessons{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:50px}
+.lessons .card{padding:28px}
+.lessons h4{font-family:var(--mono);font-size:13px;color:var(--cyan);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.lessons p{color:var(--muted)}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:50px}
+.member{padding:28px;text-align:center}
+.avatar{width:84px;height:84px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;font-size:28px;font-weight:700;font-family:var(--mono);
+  background:conic-gradient(from 180deg,var(--cyan),var(--violet),var(--pink),var(--cyan));padding:2px}
+.avatar span{width:100%;height:100%;border-radius:50%;background:#0a0c1a;display:grid;place-items:center}
+.member h4{font-size:18px}
+.member p{color:var(--muted);font-size:13px;font-family:var(--mono);margin-top:4px}
+
+footer{padding:60px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px;font-family:var(--mono)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+
+.reveal{opacity:0;transform:translateY(30px);transition:1s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:960px){
+  nav ul{display:none}
+  .demo,.tests-wrap,.mission{grid-template-columns:1fr}
+  .feat,.team{grid-template-columns:repeat(2,1fr)}
+  .verdicts{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .lessons{grid-template-columns:1fr}
+}
+@media (max-width:560px){.feat,.team{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="grid-overlay"></div>
+
+<nav><div class="wrap">
+  <div class="logo"><span class="dot"></span>LOST&amp;FOUND</div>
+  <ul>
+    <li><a href="#demo">Live Demo</a></li>
+    <li><a href="#features">System</a></li>
+    <li><a href="#missions">Missions</a></li>
+    <li><a href="#tests">Results</a></li>
+  </ul>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="tag">● Case file LF-01 · AI Detective Challenge</span>
+  <h1>Campus<br><span class="grad">Lost &amp; Found</span></h1>
+  <p class="lead">A system that tracks lost items on campus, and an investigation that puts ChatGPT on the stand as a tester, a witness and a code reviewer. Every verdict it gives is checked by automated tests.</p>
+  <div class="cta">
+    <a href="#demo" class="btn primary">▶ Try the live demo</a>
+    <a href="#missions" class="btn">Read the case →</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b data-count="9">0</b><span>automated tests</span></div>
+    <div class="stat"><b data-count="2">0</b><span>real bugs exposed</span></div>
+    <div class="stat"><b data-count="3">0</b><span>AI missions</span></div>
+    <div class="stat"><b data-count="100" data-suffix="%">0</b><span>tests passing</span></div>
+  </div>
+</div></header>
+
+<!-- DEMO -->
+<section id="demo"><div class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">// 01 · Live system</div>
+    <h2>Try it yourself</h2>
+    <p class="sub">This is a working copy of the system that runs in your browser. Register an item, search for it, claim it, or try to break it with bad input. It applies the same validation rules as the original.</p>
+  </div>
+  <div class="demo reveal">
+    <div class="card controls">
+      <div class="tabs">
+        <button class="on" data-tab="reg">Register</button>
+        <button data-tab="search">Search</button>
+        <button data-tab="claim">Claim</button>
+      </div>
+      <form class="pane on" id="p-reg">
+        <div><label>ITEM ID</label><input id="r-id" placeholder="e.g. 106" autocomplete="off"></div>
+        <div><label>NAME</label><input id="r-name" placeholder="e.g. Headphones" autocomplete="off"></div>
+        <div><label>CATEGORY</label>
+          <select id="r-cat"><option>Electronics</option><option>Personal</option><option>Documents</option><option>Clothing</option><option>Keys</option><option>Other</option></select></div>
+        <div><label>LOCATION FOUND</label><input id="r-loc" placeholder="e.g. Lab 3" autocomplete="off"></div>
+        <button class="btn primary" type="submit">+ Register item</button>
+        <span class="hint">Try a duplicate ID, a negative ID or an empty name.</span>
+      </form>
+      <form class="pane" id="p-search">
+        <div><label>ITEM ID</label><input id="s-id" placeholder="e.g. 103" autocomplete="off"></div>
+        <button class="btn primary" type="submit">⌕ Search</button>
+        <span class="hint">Finds the item and highlights it on the board.</span>
+      </form>
+      <form class="pane" id="p-claim">
+        <div><label>ITEM ID</label><input id="c-id" placeholder="e.g. 101" autocomplete="off"></div>
+        <button class="btn primary" type="submit">✓ Claim item</button>
+        <span class="hint">Claim the same item twice and see what happens.</span>
+      </form>
+      <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:18px">
+        <label>RECORDS</label>
+        <div class="row2" style="margin-top:8px">
+          <button class="btn" id="b-save">⇩ Save</button>
+          <button class="btn" id="b-load">⇧ Load</button>
+          <button class="btn" id="b-corrupt" title="Load a file with damaged records">⚠ Corrupt</button>
+        </div>
+        <span class="hint" style="display:block;margin-top:8px">"Corrupt" loads a damaged records file. Watch the system skip the bad lines.</span>
+      </div>
+    </div>
+    <div class="card board">
+      <div class="board-head">
+        <h3>ITEM REGISTRY · <span id="count">0</span> RECORDS</h3>
+        <div class="filters">
+          <button class="chip on" data-f="all">All</button>
+          <button class="chip" data-f="Lost">Lost</button>
+          <button class="chip" data-f="Claimed">Claimed</button>
+        </div>
+      </div>
+      <div class="items" id="items"></div>
+      <div class="console" id="console"><div class="console-head"><i></i><i></i><i></i></div></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- FEATURES -->
+<section id="features"><div class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">// 02 · The system</div>
+    <h2>Small system, strict rules</h2>
+    <p class="sub">Two classes handle everything: one models a single lost item, the other manages the whole registry and its saved file.</p>
+  </div>
+  <div class="feat">
+    <div class="card reveal"><div class="ico">⬡</div><h4>Validated items</h4><p>Every ID must be a positive whole number, and name, category and location must be real, non-empty text. Bad data is rejected at the source.</p></div>
+    <div class="card reveal"><div class="ico">⧉</div><h4>No duplicates</h4><p>Two items with the same ID count as the same item. Registering a second one is refused, and the original is kept.</p></div>
+    <div class="card reveal"><div class="ico">◈</div><h4>One-way status</h4><p>Every item starts as <b>Lost</b> and can be claimed once. Claiming it again changes nothing and reports that clearly.</p></div>
+    <div class="card reveal"><div class="ico">⌕</div><h4>Instant search</h4><p>Look up any item by ID. Missing items and already-claimed items get separate, clear messages.</p></div>
+    <div class="card reveal"><div class="ico">⇅</div><h4>Save &amp; reload</h4><p>Records save to a file and reload with their statuses intact. Loading twice never doubles the records.</p></div>
+    <div class="card reveal"><div class="ico">⛨</div><h4>Corruption-proof</h4><p>Damaged lines are skipped and valid ones still load. A missing file never wipes the current records.</p></div>
+  </div>
+</div></section>
+
+<!-- MISSIONS -->
+<section id="missions"><div class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">// 03 · The investigation</div>
+    <h2>Three missions.<br>One suspect: <span class="grad">the AI.</span></h2>
+    <p class="sub">ChatGPT was given three jobs, and each answer was checked by running real tests.</p>
+  </div>
+  <div class="missions">
+    <div class="card mission reveal">
+      <div><div class="mnum">01</div><div class="owner">AI ROLE · TESTER</div></div>
+      <div>
+        <h3>Testing before &amp; after AI</h3>
+        <p class="lead2">Four original tests covered normal use. ChatGPT suggested five tougher ones covering boundary IDs, corrupted files, repeated claims and commas in fields.</p>
+        <div class="verdicts">
+          <div class="v inf"><b>Wider coverage</b>The AI found edge cases the original tests didn't cover.</div>
+          <div class="v warn"><b>Weak test caught</b>Its missing-file test was too weak to catch a fault, so it was made stricter.</div>
+          <div class="v acc"><b>Bug exposed</b>The stricter test exposed a wrong error message, which was then fixed.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card mission reveal">
+      <div><div class="mnum">02</div><div class="owner">AI ROLE · WITNESS</div></div>
+      <div>
+        <h3>The AI interrogation room</h3>
+        <p class="lead2">ChatGPT was questioned about three claims: when two items count as the same, what happens on a repeated claim, and whether loading twice doubles records. A human guess was recorded first, then the tests settled it.</p>
+        <div class="verdicts">
+          <div class="v acc"><b>AI verdicts</b>Correct in all three cases.</div>
+          <div class="v rej"><b>AI's example code</b>Didn't match the system's design and would have crashed.</div>
+          <div class="v warn"><b>Human first guesses</b>Wrong in all three cases. The tests proved it.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card mission reveal">
+      <div><div class="mnum">03</div><div class="owner">AI ROLE · REVIEWER</div></div>
+      <div>
+        <h3>AI as code reviewer</h3>
+        <p class="lead2">ChatGPT reviewed the design, file handling and logic. Each suggestion was accepted, changed or rejected, and the tests were rerun after every change.</p>
+        <div class="verdicts">
+          <div class="v acc"><b>Accepted · modified</b>It spotted that a name given as a number caused a crash. A test confirmed it, and it was fixed in a way that fit the existing code.</div>
+          <div class="v rej"><b>Rejected</b>A suggested rewrite the tests proved unnecessary. The existing code already handled the case correctly.</div>
+          <div class="v inf"><b>Retested</b>Every decision was rechecked by running the tests again.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- TESTS -->
+<section id="tests"><div class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">// 04 · Evidence</div>
+    <h2>Before vs after</h2>
+    <p class="sub">Use the toggle to compare the original code with the fixed version.</p>
+  </div>
+  <div class="tests-wrap">
+    <div class="card gauge reveal">
+      <div class="ring">
+        <svg width="230" height="230" viewBox="0 0 230 230">
+          <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" style="stop-color:var(--cyan)"/><stop offset="1" style="stop-color:var(--violet)"/></linearGradient></defs>
+          <circle cx="115" cy="115" r="98" fill="none" stroke="rgba(var(--c1),.12)" stroke-width="14"/>
+          <circle id="arc" cx="115" cy="115" r="98" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="615.75" stroke-dashoffset="615.75" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)"/>
+        </svg>
+        <div class="center"><b id="score">9/9</b><span id="scoreLbl">TESTS PASSING</span></div>
+      </div>
+      <div class="toggle"><button data-s="before">Original code</button><button class="on" data-s="after">After fixes</button></div>
+    </div>
+    <div class="card tlist reveal" id="tlist"></div>
+  </div>
+</div></section>
+
+<!-- LESSONS -->
+<section id="lessons"><div class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">// 05 · Case closed</div>
+    <p class="quote">"AI makes testing <em class="grad">broader</em>, but the developer decides what is <em class="grad">correct</em>."</p>
+  </div>
+  <div class="lessons">
+    <div class="card reveal"><h4>Fast at finding cases</h4><p>ChatGPT quickly suggested inputs nobody had thought of, and its review found a real bug the tests had missed.</p></div>
+    <div class="card reveal"><h4>Confident ≠ correct</h4><p>Its verdicts were right, but its example code would have crashed. One of its tests was also too weak to catch a real fault until it was corrected.</p></div>
+    <div class="card reveal"><h4>Tests are the judge</h4><p>The human first guesses were wrong too. In every case, running the tests is what settled the question.</p></div>
+    <div class="card reveal"><h4>Own every line</h4><p>Every change was accepted only after it was understood and proven by a test. Advice that added complexity without fixing a real problem was rejected.</p></div>
+  </div>
+</div></section>
+
+
+<footer><div class="wrap">
+  <span>Campus Lost &amp; Found · AI Detective Challenge</span>
+  <span>2026</span>
+</div></footer>
+
+<script>
+/* ---------- background particles ---------- */
+(()=>{const c=document.getElementById('bg'),x=c.getContext('2d');let w,h,p=[];const N=innerWidth<700?45:90;
+function rs(){w=c.width=innerWidth*devicePixelRatio;h=c.height=innerHeight*devicePixelRatio}rs();addEventListener('resize',rs);
+for(let i=0;i<N;i++)p.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35});
+let mx=-1e4,my=-1e4;addEventListener('mousemove',e=>{mx=e.clientX*devicePixelRatio;my=e.clientY*devicePixelRatio});
+const R=150*devicePixelRatio;
+(function f(){x.clearRect(0,0,w,h);const cs=getComputedStyle(document.body),C1=cs.getPropertyValue('--c1').trim(),C2=cs.getPropertyValue('--c2').trim(),C3=cs.getPropertyValue('--c3').trim();
+ const g=x.createRadialGradient(w*.75,h*.15,0,w*.75,h*.15,w*.6);g.addColorStop(0,`rgba(${C2},.09)`);g.addColorStop(1,'transparent');x.fillStyle=g;x.fillRect(0,0,w,h);
+ const g2=x.createRadialGradient(w*.1,h*.9,0,w*.1,h*.9,w*.5);g2.addColorStop(0,`rgba(${C1},.06)`);g2.addColorStop(1,'transparent');x.fillStyle=g2;x.fillRect(0,0,w,h);
+ for(const a of p){a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>w)a.vx*=-1;if(a.y<0||a.y>h)a.vy*=-1;
+  x.fillStyle=`rgba(${C1},.35)`;x.beginPath();x.arc(a.x,a.y,1.3*devicePixelRatio,0,7);x.fill()}
+ for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=p[i],b=p[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(d<R){x.strokeStyle=`rgba(${C1},${(1-d/R)*.12})`;x.lineWidth=devicePixelRatio*.6;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}
+ for(const a of p){const d=Math.hypot(a.x-mx,a.y-my);if(d<R*1.4){x.strokeStyle=`rgba(${C3},${(1-d/(R*1.4))*.25})`;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(mx,my);x.stroke()}}
+ requestAnimationFrame(f)})()})();
+
+/* ---------- reveal + counters ---------- */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+document.querySelectorAll('[data-count]').forEach(el=>{const t=+el.dataset.count,s=el.dataset.suffix||'';let st=null;
+ const step=ts=>{st??=ts;const k=Math.min((ts-st)/1400,1);el.textContent=Math.round(t*(1-Math.pow(1-k,3)))+s;if(k<1)requestAnimationFrame(step)};
+ setTimeout(()=>requestAnimationFrame(step),400)});
+
+/* ---------- Lost & Found engine (mirrors the project's rules) ---------- */
+class Item{constructor(id,name,cat,loc){
+  if(!Number.isInteger(id)||id<=0)throw new Error('ID must be a positive integer');
+  if(typeof name!=='string'||typeof cat!=='string'||typeof loc!=='string')throw new Error('Name, category and location must be text');
+  if(!name.trim())throw new Error('Name cannot be empty');
+  if(!cat.trim())throw new Error('Category cannot be empty');
+  if(!loc.trim())throw new Error('Location cannot be empty');
+  Object.assign(this,{id,name,cat,loc,status:'Lost'})}
+  claim(){if(this.status==='Lost'){this.status='Claimed';return true}return false}
+  toString(){return `${this.id} | ${this.name} | ${this.cat} | ${this.loc} | ${this.status}`}}
+class System{constructor(){this.items=[]}
+  add(it){if(this.items.some(i=>i.id===it.id))return false;this.items.push(it);return true}
+  search(id){return this.items.find(i=>i.id===id)||null}
+  claim(id){const f=this.search(id);return f?f.claim():false}
+  save(){const lines=[];for(const i of this.items){if([i.name,i.cat,i.loc].some(s=>s.includes(',')))continue;lines.push(`${i.id},${i.name},${i.cat},${i.loc},${i.status}`)}return lines}
+  load(lines){if(lines==null)return{err:true};const out=[];
+    for(const raw of lines){const p=raw.trim().split(',');if(p.length!==5)continue;
+      if(!/^-?\d+$/.test(p[0].trim()))continue;const id=parseInt(p[0],10);if(id<=0)continue;
+      if(p[4]!=='Lost'&&p[4]!=='Claimed')continue;if(out.some(i=>i.id===id))continue;
+      let it;try{it=new Item(id,p[1],p[2],p[3])}catch{continue}if(p[4]==='Claimed')it.claim();out.push(it)}
+    this.items=out;return{count:out.length}}}
+
+const sys=new System();
+let saved=null,filter='all',highlight=null;
+[['101','Laptop','Electronics','Library','Lost'],['102','Water Bottle','Personal','Cafeteria','Claimed'],['103','Calculator','Electronics','Room 204','Lost'],
+ ['104','Student Card','Documents','Reception','Lost'],['105','Umbrella','Personal','Main Entrance','Claimed']].forEach(r=>{const it=new Item(+r[0],r[1],r[2],r[3]);if(r[4]==='Claimed')it.claim();sys.add(it)});
+
+const $=s=>document.querySelector(s),con=$('#console');
+function log(msg,cls=''){const d=document.createElement('div');d.className='l '+cls;d.textContent=msg;con.appendChild(d);con.scrollTop=con.scrollHeight}
+const icons={Electronics:'⌁',Personal:'◍',Documents:'▤',Clothing:'◩',Keys:'⚿',Other:'◇'};
+function render(){const box=$('#items');box.innerHTML='';
+  const list=sys.items.filter(i=>filter==='all'||i.status===filter);$('#count').textContent=sys.items.length;
+  if(!list.length){box.innerHTML='<div class="empty">No records to show.</div>';return}
+  for(const i of list){const d=document.createElement('div');d.className='item'+(i.status==='Claimed'?' claimed':'')+(i.id===highlight?' hl':'');
+    d.innerHTML=`<span class="status ${i.status}">${i.status}</span><div class="id">#${i.id} · ${icons[i.cat]||'◇'} </div><div class="nm"></div><div class="meta"></div>`;
+    d.querySelector('.id').append(i.cat);d.querySelector('.nm').textContent=i.name;d.querySelector('.meta').textContent='📍 '+i.loc;box.appendChild(d)}}
+function parseId(v){v=v.trim();if(!/^[+-]?\d+$/.test(v)){log('Error: ID must be a number','err');return null}return parseInt(v,10)}
+
+log('> Campus Lost & Found online. 5 records loaded.','info');log('  Pick an action on the left to start.','dim');render();
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab))});
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));render()});
+
+$('#p-reg').onsubmit=e=>{e.preventDefault();log('> Register Lost Item','dim');const id=parseId($('#r-id').value);if(id===null)return;
+  let it;try{it=new Item(id,$('#r-name').value,$('#r-cat').value,$('#r-loc').value)}catch(er){log('Error: '+er.message,'err');return}
+  if(sys.add(it)){log('Item registered successfully!','ok');highlight=id;filter='all';document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));render();e.target.reset()}
+  else log(`Error: Item ID ${id} already exists!`,'err')};
+$('#p-search').onsubmit=e=>{e.preventDefault();log('> Search for Item','dim');const id=parseId($('#s-id').value);if(id===null)return;
+  const f=sys.search(id);if(!f){log(`Item ${id} not found.`,'err');highlight=null}else{log('Item Found!','ok');log('  '+f.toString(),'info');highlight=id}render()};
+$('#p-claim').onsubmit=e=>{e.preventDefault();log('> Claim an Item','dim');const id=parseId($('#c-id').value);if(id===null)return;
+  if(!sys.search(id))log(`Item ${id} not found.`,'err');else if(sys.claim(id))log(`Item ${id} successfully marked as Claimed!`,'ok');else log('Item is already claimed. No changes made.','err');
+  highlight=id;render()};
+$('#b-save').onclick=()=>{log('> Save Records','dim');saved=sys.save();log(`${saved.length} records saved successfully!`,'ok')};
+$('#b-load').onclick=()=>{log('> Load Records','dim');const r=sys.load(saved);
+  if(r.err){log('Error: File not found! 0 records loaded.','err');log('  Current records kept. Save first, then load.','dim');return}
+  log(`${r.count} records loaded successfully!`,'ok');highlight=null;render()};
+$('#b-corrupt').onclick=()=>{log('> Load Records: corrupted_file.txt','dim');
+  const bad=['201,Phone,Electronics,Gym','abc,Wallet,Personal,Library,Lost','-5,Keys,Keys,Parking,Lost','202,Jacket,Clothing,Hall B,Missing',
+    '203,,Personal,Cafeteria,Lost','204,Headphones,Electronics,Lab 3,Lost','204,Duplicate,Electronics,Lab 3,Lost','205,Notebook,Documents,Room 110,Claimed'];
+  bad.forEach(l=>log('  ['+l+']','dim'));const r=sys.load(bad);
+  log(`${r.count} records loaded successfully!`,'ok');log(`  ${bad.length-r.count} corrupted lines skipped safely.`,'info');highlight=null;render()};
+
+/* ---------- tests panel ---------- */
+const T=[['Register a new item, starting as Lost','IND',1],['Reject a duplicate ID, keep the original','IND',1],['Search finds an item, or nothing if missing','IND',1],
+ ['Claiming changes Lost to Claimed','IND',1],['Invalid IDs and text are rejected','AI',0],['Same ID means equal items','AI',1],
+ ['Repeated and missing claims are refused','AI',1],['Corrupted records skipped; loading twice never doubles','AI',1],['Save, reload and missing-file safety','AI',0]];
+function showTests(after){const el=$('#tlist');el.innerHTML='';let pass=0;
+  T.forEach((t,i)=>{const ok=after||t[2];if(ok)pass++;const d=document.createElement('div');d.className='t';
+   d.innerHTML=`<span class="n">${String(i+1).padStart(2,'0')}</span><span class="d">${t[0]}</span><span class="src ${t[1]==='IND'?'ind':''}">${t[1]==='IND'?'ORIGINAL':'AI-SUGGESTED'}</span><span class="r ${ok?'p':'f'}">${ok?'● PASS':'✕ FAIL'}</span>`;el.appendChild(d)});
+  $('#score').textContent=pass+'/9';$('#scoreLbl').textContent=after?'TESTS PASSING':'BEFORE FIXES';
+  $('#arc').style.strokeDashoffset=615.75*(1-pass/9);$('#arc').style.stroke=after?'url(#g)':'var(--red)'}
+const tio=new IntersectionObserver(es=>{if(es[0].isIntersecting){showTests(true);tio.disconnect()}},{threshold:.3});tio.observe($('#tests'));
+$('#tlist').innerHTML='';T.forEach(()=>{});
+document.querySelectorAll('.toggle button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.toggle button').forEach(x=>x.classList.toggle('on',x===b));showTests(b.dataset.s==='after')});
+</script>
+</body>
+</html>
